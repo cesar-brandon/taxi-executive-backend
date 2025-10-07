@@ -9,8 +9,6 @@ RUN npm install
 COPY . .
 
 RUN npx prisma generate
-RUN npx prisma migrate dev --name init --skip-seed
-
 RUN npm run build
 
 EXPOSE 3000
