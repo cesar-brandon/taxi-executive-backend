@@ -8,9 +8,13 @@
     "dev": "cross-env NODE_ENV=development nodemon --watch src --exec ts-node-dev -r tsconfig-paths/register src/index.ts"
   },
   "dependencies": {
+    "@bull-board/express": "^6.13.0",
     "@prisma/client": "^6.16.2",
     "@prisma/extension-accelerate": "^2.0.2",
+    "bullmq": "^5.59.0",
     "cors": "^2.8.5",
+    "date-fns": "^4.1.0",
+    "date-fns-tz": "^3.2.0",
     "dotenv": "^16.3.1",
     "express": "^4.18.2",
     "firebase-admin": "^13.5.0",

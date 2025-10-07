@@ -1,11 +1,10 @@
 import admin from "@/utils/firebase";
 import { NextFunction, Request as ExpressRequest, Response } from "express";
+import prisma from "@/lib/prisma";
+import { Driver } from "@prisma/client";
 
 export type Request = ExpressRequest & {
-  user?: {
-    uid: string;
-    email?: string;
-  };
+  user?: Driver;
 };
 
 export default async function authMiddleware(
@@ -23,7 +22,16 @@ export default async function authMiddleware(
     const idToken = authHeader.split("Bearer ")[1];
     const decodedToken = await admin.auth().verifyIdToken(idToken);
 
-    req.user = decodedToken;
+    const user = await prisma.driver.findUnique({
+      where: { firebase_uid: decodedToken.uid },
+    });
+
+    if (!user) {
+      res.status(401).json({ message: "UNAUTHORIZED" });
+      return;
+    }
+
+    req.user = user;
 
     next();
   } catch (error) {

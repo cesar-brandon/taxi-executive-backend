@@ -14,6 +14,8 @@ const fcm_routes_1 = __importDefault(require("@/routes/fcm.routes"));
 const drivers_routes_1 = __importDefault(require("@/routes/drivers.routes"));
 const management_routes_1 = __importDefault(require("@/routes/management.routes"));
 const clients_routes_1 = __importDefault(require("@/routes/clients.routes"));
+require("@/workers/service.worker");
+const bullboard_1 = require("./config/bullboard");
 const app = (0, express_1.default)();
 app.use((0, cors_1.default)());
 app.use(express_1.default.json());
@@ -26,4 +28,5 @@ app.use("/fcm", fcm_routes_1.default);
 app.get("/", (req, res) => {
     res.json({ message: "Hello from Taxi Executive API!" });
 });
+app.use("/admin/queues", bullboard_1.serverAdapter.getRouter());
 exports.default = app;

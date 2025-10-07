@@ -9,8 +9,12 @@ exports.getAllServices = getAllServices;
 const prisma_1 = __importDefault(require("@/lib/prisma"));
 const redis_1 = require("@/lib/redis");
 const firebase_1 = __importDefault(require("@/utils/firebase"));
+const service_queue_1 = require("@/queues/service.queue");
 async function createService(req, res) {
     try {
+        if (req.user?.is_admin !== true) {
+            return res.status(403).json({ message: "DRIVER_NOT_ADMIN" });
+        }
         const { client_id, driver_id, origin_lat, origin_lng, destination_lat, destination_lng, payment_method, date, comment, } = req.body;
         const client = await prisma_1.default.client.findUnique({
             where: { id: client_id },
@@ -27,19 +31,11 @@ async function createService(req, res) {
                 return res.status(400).json({ message: "INVALID_DRIVER_ID" });
             }
         }
-        const responseOriginAddress = await fetch(`https://api.opencagedata.com/geocode/v1/json?q=${origin_lat}+${origin_lng}&key=${process.env.OPENCAGEDATA_API_KEY}`);
-        const originData = await responseOriginAddress.json();
-        const originAddress = originData.results[0]?.formatted || "Unknown address";
-        const responseDestinationAddress = await fetch(`https://api.opencagedata.com/geocode/v1/json?q=${destination_lat}+${destination_lng}&key=${process.env.OPENCAGEDATA_API_KEY}`);
-        const destinationData = await responseDestinationAddress.json();
-        const destinationAddress = destinationData.results[0]?.formatted || "Unknown address";
         const origin = {
-            address: originAddress,
             lat: origin_lat,
             lng: origin_lng,
         };
         const destination = {
-            address: destinationAddress,
             lat: destination_lat,
             lng: destination_lng,
         };
@@ -65,7 +61,7 @@ async function createService(req, res) {
                         token,
                         notification: {
                             title: "Nuevo servicio asignado",
-                            body: `Tienes un nuevo viaje asignado por ${client.name} para el ${dateDb.toLocaleString()}`,
+                            body: `Tienes un nuevo viaje asignado para ${client.name} el ${dateDb.toLocaleString()}`,
                         },
                         data: {
                             serviceId: newService.id.toString(),
@@ -79,6 +75,15 @@ async function createService(req, res) {
             catch (notifyError) {
                 console.error("❌ Error when notifying driver:", notifyError);
             }
+        }
+        else {
+            console.log("Service created without assigned driver, creating a job");
+            const executeAt = new Date(dateDb.getTime() - 60 * 60 * 1000);
+            const delay = executeAt.getTime() - Date.now();
+            await service_queue_1.serviceQueue.add("unassignedDriver", { serviceId: newService.id }, {
+                delay: Math.max(delay, 0),
+                removeOnComplete: true,
+            });
         }
         res.status(201).json({ message: "SERVICE_CREATED", id: newService.id });
     }

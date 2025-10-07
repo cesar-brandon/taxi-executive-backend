@@ -4,7 +4,7 @@ import { getRedisClient } from "@/lib/redis";
 
 export async function registerToken(req: Request, res: Response) {
   const { token } = req.body;
-  const userId = req.user?.uid;
+  const userId = req.user?.firebase_uid;
 
   if (!token) {
     return res.status(400).json({ message: "TOKEN_REQUIRED" });

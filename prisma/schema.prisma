@@ -9,7 +9,6 @@ datasource db {
 
 enum service_status {
   UNASSIGNED
-  PENDING
   ASSIGNED
   CONFIRMED
   ON_ROUTE
@@ -32,7 +31,7 @@ enum user_status {
 }
 
 enum driver_status {
-  AVALAIBLE
+  AVAILABLE
   BUSY
   OUT_OF_SERVICE
 }
@@ -40,14 +39,14 @@ enum driver_status {
 model Service {
   id        Int  @id @default(autoincrement()) @db.Int
   driver_id Int?
-  client_id Int?
+  client_id Int
 
-  origin      Json // {address: string, lat: number, long: number}
-  destination Json // {address: string, lat: number, long: number}
+  origin      Json // {lat: number, long: number, address: string}
+  destination Json // {lat: number, long: number, address: string}
 
   status          service_status
-  price           Int?
-  fixed_price     Int?
+  price           Int? // Estimated price
+  fixed_price     Int? // Fixed price
   charged_amount  Int?
   invoiced_amount Int?
   payment_method  payment_method
@@ -63,7 +62,7 @@ model Service {
   updated_at      DateTime       @updatedAt @db.Timestamp(0)
 
   // Relations
-  client Client? @relation(fields: [client_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  client Client  @relation(fields: [client_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   driver Driver? @relation(fields: [driver_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([client_id])
@@ -72,19 +71,20 @@ model Service {
 }
 
 model Client {
-  id              Int          @id @default(autoincrement()) @db.Int
-  prefix          String       @db.Text
-  phone           String       @db.Text
-  show_phone      Boolean      @default(true)
-  email           String       @unique @db.VarChar(191)
-  status          user_status?
-  name            String       @db.Text
-  last_name       String       @db.Text
-  info            String       @db.Text
-  default_address String       @db.Text
-  additional_info String       @db.Text
-  created_at      DateTime     @default(now()) @db.Timestamp(0)
-  updated_at      DateTime     @updatedAt @db.Timestamp(0)
+  id                Int          @id @default(autoincrement()) @db.Int
+  prefix            String       @db.Text
+  phone             String       @db.Text
+  show_phone        Boolean      @default(true)
+  email             String       @unique @db.VarChar(191)
+  status            user_status? @default(ACTIVE)
+  name              String       @db.Text
+  last_name         String       @db.Text
+  info              String       @db.Text
+  address           Json
+  secondary_address Json?
+  additional_info   String       @db.Text
+  created_at        DateTime     @default(now()) @db.Timestamp(0)
+  updated_at        DateTime     @updatedAt @db.Timestamp(0)
 
   services Service[]
 
@@ -103,7 +103,7 @@ model Driver {
   name                      String        @db.Text
   last_name                 String        @db.Text
   is_admin                  Boolean       @default(false)
-  status                    driver_status @default(AVALAIBLE)
+  status                    driver_status @default(AVAILABLE)
   driver_license            String        @db.Text
   plates                    String        @db.Text
   phone                     String        @db.Text
@@ -113,7 +113,21 @@ model Driver {
   created_at                DateTime      @default(now()) @db.Timestamp(0)
   updated_at                DateTime      @updatedAt @db.Timestamp(0)
 
-  services Service[]
+  services  Service[]
+  Locations Locations[]
 
   @@map("driver")
+}
+
+model Locations {
+  id         Int      @id @default(autoincrement()) @db.Int
+  lat        Float    @db.Float
+  long       Float    @db.Float
+  created_at DateTime @default(now()) @db.Timestamp(0)
+  updated_at DateTime @updatedAt @db.Timestamp(0)
+  driver_id  Int      @unique @db.Int
+
+  driver Driver @relation(fields: [driver_id], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("locations")
 }
