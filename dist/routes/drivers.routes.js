@@ -12,4 +12,8 @@ const router = (0, express_1.Router)();
 router.use(auth_middleware_1.default);
 router.get("/", drivers_controller_1.getAllDrivers);
 router.patch("/available", (0, validator_middleware_1.validateSchema)(driver_schema_1.driverAvailableSchema), drivers_controller_1.driverAvailable);
+router.get("/available", drivers_controller_1.getAvailableDriver);
+router.get("/current", drivers_controller_1.getCurrentDriver);
+router.post("/location", (0, validator_middleware_1.validateSchema)(driver_schema_1.driverLocationSchema), drivers_controller_1.updateDriverLocation);
+router.get("/latest", drivers_controller_1.getLatestService);
 exports.default = router;

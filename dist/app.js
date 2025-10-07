@@ -25,6 +25,7 @@ app.use("/management", management_routes_1.default);
 app.use("/clients", clients_routes_1.default);
 app.use("/drivers", drivers_routes_1.default);
 app.use("/fcm", fcm_routes_1.default);
+app.use("/services", require("./routes/services.routes").default);
 app.get("/", (req, res) => {
     res.json({ message: "Hello from Taxi Executive API!" });
 });

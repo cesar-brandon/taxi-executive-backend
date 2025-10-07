@@ -36,7 +36,7 @@ async function getAllServices(req, res) {
         const services = await prisma_1.default.service.findMany({
             orderBy: { date: "desc" },
             include: { driver: true, client: true },
-            where: user ? { id: user.id } : {},
+            where: user ? { driver_id: req.user?.id } : {},
         });
         const total = services.length;
         const grouped = services.reduce((acc, service) => {

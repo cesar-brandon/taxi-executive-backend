@@ -9,8 +9,16 @@ exports.createClientSchema = zod_1.z.object({
     name: zod_1.z.string().min(2).max(100),
     last_name: zod_1.z.string().min(2).max(100),
     info: zod_1.z.string().max(1000).optional(),
-    address: zod_1.z.string().max(1000).optional(),
-    secondary_address: zod_1.z.string().max(1000).optional(),
+    address: zod_1.z.object({
+        lat: zod_1.z.number().min(-90).max(90),
+        lng: zod_1.z.number().min(-180).max(180),
+        address: zod_1.z.string().max(255),
+    }),
+    secondary_address: zod_1.z.object({
+        lat: zod_1.z.number().min(-90).max(90),
+        lng: zod_1.z.number().min(-180).max(180),
+        address: zod_1.z.string().max(255),
+    }).nullable().optional(),
     additional_info: zod_1.z.string().max(1000).optional(),
 });
 exports.updateClientSchema = exports.createClientSchema.partial();
