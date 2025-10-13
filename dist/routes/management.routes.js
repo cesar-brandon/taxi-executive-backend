@@ -15,5 +15,5 @@ router.get("/:id", management_controller_1.getServiceById);
 router.post("/", (0, validator_middleware_1.validateSchema)(management_schema_1.createServiceSchema), management_controller_1.createService);
 router.put("/:id", (0, validator_middleware_1.validateSchema)(management_schema_1.createServiceSchema), management_controller_1.updateService);
 router.patch("/:id/status", (0, validator_middleware_1.validateSchema)(management_schema_1.updateServiceStatusSchema), management_controller_1.updateServiceStatus);
-router.get("/fee", management_controller_1.getAllServices);
+router.post("/fee", management_controller_1.getEstimatedPrice);
 exports.default = router;

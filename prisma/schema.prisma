@@ -7,6 +7,123 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Service {
+  id              Int            @id @default(autoincrement())
+  driver_id       Int?
+  client_id       Int
+  origin          Json
+  destination     Json
+  status          service_status
+  price           Int?
+  fixed_price     Int?
+  charged_amount  Int?
+  invoiced_amount Int?
+  payment_method  payment_method
+  paid            Boolean        @default(false)
+  date            DateTime       @db.DateTime(0)
+  is_inmediate    Boolean        @default(false)
+  time_to_origin  DateTime?      @db.Time(0)
+  wait_time       DateTime?      @db.Time(0)
+  comments        String?        @db.Text
+  observations    String?        @db.Text
+  incidents       String?        @db.Text
+  created_at      DateTime       @default(now()) @db.Timestamp(0)
+  updated_at      DateTime       @updatedAt @db.Timestamp(0)
+  flight_number   String?        @db.Text
+  is_airport      Boolean        @default(false)
+  is_van          Boolean        @default(false)
+  luggage_type    LUGGAGE_TYPE?
+  num_luggage     Int?
+  num_passengers  Int?
+  client          Client         @relation(fields: [client_id], references: [id])
+  driver          Driver?        @relation(fields: [driver_id], references: [id], onDelete: Restrict)
+
+  @@index([client_id])
+  @@index([driver_id])
+  @@map("service")
+}
+
+model Client {
+  id                Int          @id @default(autoincrement())
+  prefix            String       @db.Text
+  phone             String       @db.Text
+  show_phone        Boolean      @default(true)
+  email             String       @unique
+  status            user_status? @default(ACTIVE)
+  name              String       @db.Text
+  last_name         String       @db.Text
+  info              String       @db.Text
+  additional_info   String       @db.Text
+  created_at        DateTime     @default(now()) @db.Timestamp(0)
+  updated_at        DateTime     @updatedAt @db.Timestamp(0)
+  address           Json
+  secondary_address Json?
+  services          Service[]
+
+  @@map("client")
+}
+
+model Driver {
+  id                        Int           @id @default(autoincrement())
+  firebase_uid              String        @unique
+  legal_name                String        @db.Text
+  is_active                 Boolean       @default(true)
+  email                     String        @unique
+  dni                       String        @db.Text
+  car_brand                 String        @db.Text
+  car_model                 String        @db.Text
+  name                      String        @db.Text
+  last_name                 String        @db.Text
+  is_admin                  Boolean       @default(false)
+  status                    driver_status @default(AVAILABLE)
+  driver_license            String        @db.Text
+  plates                    String        @db.Text
+  phone                     String        @db.Text
+  user_status               user_status?
+  last_penalty_at           DateTime?     @db.Timestamp(0)
+  last_scheduled_service_at DateTime?     @db.Timestamp(0)
+  created_at                DateTime      @default(now()) @db.Timestamp(0)
+  updated_at                DateTime      @updatedAt @db.Timestamp(0)
+  Locations                 Locations?
+  services                  Service[]
+
+  @@map("driver")
+}
+
+model Locations {
+  id         Int      @id @default(autoincrement())
+  lat        Float    @db.Float
+  long       Float    @db.Float
+  created_at DateTime @default(now()) @db.Timestamp(0)
+  updated_at DateTime @updatedAt @db.Timestamp(0)
+  driver_id  Int      @unique
+  driver     Driver   @relation(fields: [driver_id], references: [id], onDelete: Cascade)
+
+  @@map("locations")
+}
+
+model Fees {
+  id         Int      @id @default(autoincrement())
+  km_price   Float
+  min_price  Float    @default(5)
+  type       TYPE
+  period     PERIOD   @default(DEFAULT)
+  created_at DateTime @default(now()) @db.Timestamp(0)
+  updated_at DateTime @updatedAt @db.Timestamp(0)
+
+  @@map("fees")
+}
+
+enum TYPE {
+  VAN
+  CAR
+}
+
+enum PERIOD {
+  DEFAULT
+  HOLIDAY
+}
+
 enum service_status {
   UNASSIGNED
   ASSIGNED
@@ -36,98 +153,9 @@ enum driver_status {
   OUT_OF_SERVICE
 }
 
-model Service {
-  id        Int  @id @default(autoincrement()) @db.Int
-  driver_id Int?
-  client_id Int
-
-  origin      Json // {lat: number, long: number, address: string}
-  destination Json // {lat: number, long: number, address: string}
-
-  status          service_status
-  price           Int? // Estimated price
-  fixed_price     Int? // Fixed price
-  charged_amount  Int?
-  invoiced_amount Int?
-  payment_method  payment_method
-  paid            Boolean        @default(false)
-  date            DateTime       @db.DateTime(0)
-  is_inmediate    Boolean        @default(false)
-  time_to_origin  DateTime?      @db.Time(0)
-  wait_time       DateTime?      @db.Time(0)
-  comments        String?        @db.Text
-  observations    String?        @db.Text
-  incidents       String?        @db.Text
-  created_at      DateTime       @default(now()) @db.Timestamp(0)
-  updated_at      DateTime       @updatedAt @db.Timestamp(0)
-
-  // Relations
-  client Client  @relation(fields: [client_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  driver Driver? @relation(fields: [driver_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  @@index([client_id])
-  @@index([driver_id])
-  @@map("service")
-}
-
-model Client {
-  id                Int          @id @default(autoincrement()) @db.Int
-  prefix            String       @db.Text
-  phone             String       @db.Text
-  show_phone        Boolean      @default(true)
-  email             String       @unique @db.VarChar(191)
-  status            user_status? @default(ACTIVE)
-  name              String       @db.Text
-  last_name         String       @db.Text
-  info              String       @db.Text
-  address           Json
-  secondary_address Json?
-  additional_info   String       @db.Text
-  created_at        DateTime     @default(now()) @db.Timestamp(0)
-  updated_at        DateTime     @updatedAt @db.Timestamp(0)
-
-  services Service[]
-
-  @@map("client")
-}
-
-model Driver {
-  id                        Int           @id @default(autoincrement()) @db.Int
-  firebase_uid              String        @unique @db.VarChar(191)
-  legal_name                String        @db.Text
-  is_active                 Boolean       @default(true)
-  email                     String        @unique @db.VarChar(191)
-  dni                       String        @db.Text
-  car_brand                 String        @db.Text
-  car_model                 String        @db.Text
-  name                      String        @db.Text
-  last_name                 String        @db.Text
-  is_admin                  Boolean       @default(false)
-  status                    driver_status @default(AVAILABLE)
-  driver_license            String        @db.Text
-  plates                    String        @db.Text
-  phone                     String        @db.Text
-  user_status               user_status?
-  last_penalty_at           DateTime?     @db.Timestamp(0)
-  last_scheduled_service_at DateTime?     @db.Timestamp(0)
-  created_at                DateTime      @default(now()) @db.Timestamp(0)
-  updated_at                DateTime      @updatedAt @db.Timestamp(0)
-
-  services  Service[]
-  Locations Locations[]
-
-  @@map("driver")
-}
-
-model Locations {
-  id         Int      @id @default(autoincrement()) @db.Int
-  lat        Float    @db.Float
-  long       Float    @db.Float
-  created_at DateTime @default(now()) @db.Timestamp(0)
-  updated_at DateTime @updatedAt @db.Timestamp(0)
-  driver_id  Int      @unique @db.Int
-
-  driver Driver @relation(fields: [driver_id], references: [id], onDelete: Cascade, onUpdate: Cascade)
-
-  @@map("locations")
+enum LUGGAGE_TYPE {
+  CABIN
+  MEDIUM
+  LARGE
+  EXTRA_LARGE
 }

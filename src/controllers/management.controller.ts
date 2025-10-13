@@ -4,6 +4,8 @@ import prisma from "@/lib/prisma";
 import { getRedisClient } from "@/lib/redis";
 import admin from "@/utils/firebase";
 import { serviceQueue } from "@/queues/service.queue";
+import calculatePrice from "@/utils/calcPrice";
+import moment from "moment-timezone";
 
 export async function createService(req: Request, res: Response) {
   try {
@@ -25,16 +27,24 @@ export async function createService(req: Request, res: Response) {
       comment,
       amount_type,
       amount_value,
+      is_inmediate,
+      is_van,
+      is_airport,
+      flight_number,
+      num_passengers,
+      num_luggage,
+      luggage_type,
     } = req.body;
 
+    // 🧩 Validar cliente
     const client = await prisma.client.findUnique({
       where: { id: client_id },
     });
-
     if (!client) {
       return res.status(400).json({ message: "INVALID_CLIENT_ID" });
     }
 
+    // 🧩 Validar driver (si aplica)
     let driver = null;
     if (driver_id) {
       driver = await prisma.driver.findUnique({
@@ -45,22 +55,28 @@ export async function createService(req: Request, res: Response) {
       }
     }
 
-    console.log(driver);
+    // 🧩 Generar fecha: si es inmediato => ahora
+    const dateDb = is_inmediate
+      ? new Date()
+      : date
+      ? new Date(date)
+      : new Date();
 
+    console.log(dateDb);
+
+    // 🧩 Estructura de ubicaciones
     const origin = {
       address: origin_address,
       lat: origin_lat,
       lng: origin_lng,
     };
-
     const destination = {
       address: destination_address,
       lat: destination_lat,
       lng: destination_lng,
     };
 
-    const dateDb = date ? new Date(date) : new Date();
-
+    // 🧩 Crear servicio en BD
     const newService = await prisma.service.create({
       data: {
         client_id,
@@ -71,16 +87,27 @@ export async function createService(req: Request, res: Response) {
         date: dateDb,
         comments: comment,
         status: driver_id ? "ASSIGNED" : "UNASSIGNED",
+        is_inmediate,
+        is_van,
+        is_airport,
         ...(amount_type === "ESTIMATED" && { price: amount_value }),
         ...(amount_type === "CLOSED" && { fixed_price: amount_value }),
+
+        // 🧩 Campos aeropuerto
+        ...(is_airport && {
+          flight_number,
+          num_passengers,
+          num_luggage,
+          luggage_type,
+        }),
       },
     });
 
+    // 🧩 Notificar o agendar servicio
     if (driver_id && driver !== null) {
       try {
         const redis = await getRedisClient();
         const token = await redis.get(`fcm:${driver.firebase_uid}`);
-        console.log(token);
         if (token) {
           await admin.messaging().send({
             token,
@@ -90,37 +117,32 @@ export async function createService(req: Request, res: Response) {
                 client.name
               } el ${dateDb.toLocaleString()}`,
             },
-            data: {
-              serviceId: newService.id.toString(),
-            },
+            data: { serviceId: newService.id.toString() },
           });
-          console.log(
-            `Notification sent to driver ${driver.id} for service ${newService.id}`
-          );
+          console.log(`📨 Notification sent to driver ${driver.id}`);
         } else {
-          console.warn(`A driver with no FCM token: ${driver.id}`);
+          console.warn(`⚠️ Driver ${driver.id} sin FCM token`);
         }
       } catch (notifyError) {
-        console.error("❌ Error when notifying driver:", notifyError);
+        console.error("❌ Error notificando al driver:", notifyError);
       }
     } else {
-      console.log("Service created without assigned driver, creating a job");
+      console.log("🕓 Servicio sin conductor, creando job programado");
       const executeAt = new Date(dateDb.getTime() - 60 * 60 * 1000);
       const delay = executeAt.getTime() - Date.now();
       await serviceQueue.add(
         "unassignedDriver",
         { serviceId: newService.id },
-        {
-          delay: Math.max(delay, 0),
-          removeOnComplete: true,
-        }
+        { delay: Math.max(delay, 0), removeOnComplete: true }
       );
     }
 
-    res.status(201).json({ message: "SERVICE_CREATED", id: newService.id });
+    return res
+      .status(201)
+      .json({ message: "SERVICE_CREATED", id: newService.id });
   } catch (error) {
     console.error("❌ Error creating service:", error);
-    res.status(500).json({ message: "INTERNAL_SERVER_ERROR" });
+    return res.status(500).json({ message: "INTERNAL_SERVER_ERROR" });
   }
 }
 
@@ -162,7 +184,11 @@ export async function getAllServices(req: Request, res: Response) {
 
     const grouped = services.reduce<Record<string, typeof services>>(
       (acc, service) => {
-        const dateKey = service.date.toISOString().split("T")[0]; // YYYY-MM-DD
+        const madridDate = moment(service.date)
+          .tz("Europe/Madrid")
+          .format("YYYY-MM-DD");
+
+        const dateKey = madridDate;
         if (!acc[dateKey]) {
           acc[dateKey] = [];
         }
@@ -502,3 +528,26 @@ export const updateServiceStatus = async (req: Request, res: Response) => {
     return res.status(500).json({ message: "INTERNAL_SERVER_ERROR" });
   }
 };
+
+export async function getEstimatedPrice(req: Request, res: Response) {
+  try {
+    const { type, coords } = req.body as {
+      type: "CAR" | "VAN";
+      coords: { lat: number; lng: number }[];
+    };
+
+    if (!type || (type !== "CAR" && type !== "VAN")) {
+      return res.status(400).json({ message: "INVALID_VEHICLE_TYPE" });
+    }
+    if (!coords || !Array.isArray(coords) || coords.length < 2) {
+      return res.status(400).json({ message: "INVALID_COORDINATES" });
+    }
+
+    const price = await calculatePrice(type, coords);
+
+    return res.status(200).json({ estimatedPrice: price });
+  } catch (error) {
+    console.error("❌ Error calculating estimated price:", error);
+    return res.status(500).json({ message: "INTERNAL_SERVER_ERROR" });
+  }
+}

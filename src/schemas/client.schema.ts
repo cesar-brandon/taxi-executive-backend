@@ -12,12 +12,16 @@ export const createClientSchema = z.object({
     lng: z.number().min(-180).max(180),
     address: z.string().max(255),
   }),
-  secondary_address: z.object({
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
-    address: z.string().max(255),
-  }).nullable().optional(),
+  secondary_address: z
+    .object({
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+      address: z.string().max(255),
+    })
+    .nullable()
+    .optional(),
   additional_info: z.string().max(1000).optional(),
+  show_phone: z.boolean().default(true),
 });
 
 export const updateClientSchema = createClientSchema.partial();

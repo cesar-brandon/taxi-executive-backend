@@ -1,0 +1,12 @@
+-- CreateTable
+CREATE TABLE `fees` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `km_price` INTEGER NOT NULL,
+    `min_price` INTEGER NOT NULL DEFAULT 5,
+    `type` ENUM('VAN', 'CAR') NOT NULL,
+    `period` ENUM('DEFAULT', 'HOLIDAY') NOT NULL DEFAULT 'DEFAULT',
+    `created_at` TIMESTAMP(0) NOT NULL DEFAULT CURRENT_TIMESTAMP(0),
+    `updated_at` TIMESTAMP(0) NOT NULL,
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
